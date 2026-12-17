@@ -82,11 +82,15 @@ test('Roll and flip complete, and do not alter yaw permanently', () => {
   assert.ok(g.camera().u[2] < -0.97)
   advance(g, 0.65)
   assert.equal(g.stunt, null)
+  const origin = g.eye.slice()
   g.flip('loop')
-  advance(g, 0.82)
+  const half = g.stunt.duration / 2
+  advance(g, half)
   assert.ok(g.camera().f[1] < -0.97)
-  advance(g, 1)
+  assert.ok(g.eye[2] > origin[2] + 15.9)
+  advance(g, half + 0.15)
   assert.equal(g.stunt, null)
+  assert.ok(distance(origin, g.eye) < 0.01)
 })
 test('Gates use plane crossings. A near miss does not count. Flight controls can finish the course', () => {
   const g = new Game()
@@ -123,4 +127,29 @@ test('Meshes are finite and within the mobile geometry budget', () => {
     const batch = actors(g)
     assert.ok(batch.length % 36 === 0 && batch.every(Number.isFinite))
   }
+})
+
+test('Loops shrink with clearance, cannot cross the ceiling, and pause safely', () => {
+  const events = []
+  const g = new Game((name) => events.push(name))
+  g.start('fly')
+  g.eye = [1, -55, 87]
+  g.flip('loop')
+  assert.equal(g.stunt, null)
+  assert.equal(events.at(-1), 'blocked')
+  g.eye = [1, -55, 82]
+  g.flip('loop')
+  assert.equal(g.stunt.radius, 4)
+  advance(g, 0.3)
+  const p = g.eye
+  g.paused = true
+  advance(g, 0.4, { y: 1 })
+  assert.equal(g.eye, p)
+  g.paused = false
+  advance(g, 3)
+  assert.ok(valid(g.eye))
+})
+test('Timer carries fractional seconds into the next minute', async () => {
+  const { timer } = await import('../src/hud.js')
+  assert.equal(timer(59.999), '1:00.00')
 })

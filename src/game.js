@@ -1,21 +1,21 @@
-import {
-  TAU,
-  PI,
-  rad,
-  clamp,
-  add,
-  sub,
-  scale,
-  dot,
-  distance,
-  turn,
-  basis,
-  mix,
-  ease,
-} from './math.js'
+import { TAU, PI, clamp, add, sub, scale, dot, distance, turn, basis, mix, ease } from './math.js'
 import { gates, stamps, visualRadius, valid, findLanding, floor } from './map.js'
 import { ringNormal } from './actors.js'
 import { flight, duration } from './flight.js'
+
+// A vertical loop is evaluated in world space. Heading is locked until release.
+// Slow down at the crest, with smooth entry from a hover or a moving approach.
+function angleFor(s) {
+  const t = clamp(s.t / s.duration, 0, 1)
+  if (s.type === 'roll') return TAU * ease(t)
+  const theta = TAU * mix(ease(t), t, s.entry)
+  return theta + 0.27 * Math.sin(theta)
+}
+function loopPosition(s, a) {
+  const pos = add(s.origin, s.forward, s.radius * Math.sin(a))
+  pos[2] += s.radius * (1 - Math.cos(a))
+  return pos
+}
 
 export class Game {
   constructor(events = () => {}, save = {}) {
@@ -86,11 +86,40 @@ export class Game {
   }
   flip(type) {
     if (!this.isAir || this.mode === 'replay' || this.stunt || !this.active) return
-    this.stunt = { type, t: 0, duration: type === 'loop' ? 1.65 : 1.16 }
+    if (type === 'loop') {
+      const forward = basis(this.yaw, 0).f
+      const entry = clamp(dot(this.v, forward) / 18, 0, 1)
+      for (const radius of [8, 6, 4]) {
+        const s = {
+          type,
+          t: 0,
+          origin: this.eye.slice(),
+          forward,
+          radius,
+          entry,
+          duration: 2.05 + 0.147 * radius,
+        }
+        let clear = true
+        for (let j = 1; j <= 480; j++) {
+          if (!valid(loopPosition(s, (TAU * j) / 480))) {
+            clear = false
+            break
+          }
+        }
+        if (clear) {
+          this.stunt = s
+          break
+        }
+      }
+      if (!this.stunt) {
+        this.emit('blocked')
+        return
+      }
+    } else this.stunt = { type, t: 0, duration: 1.16 }
     this.emit('stunt', type)
   }
   look(x, y) {
-    if (!this.active || this.mode === 'replay') return
+    if (!this.active || this.mode === 'replay' || this.stunt?.type === 'loop') return
     this.yaw = turn(this.yaw + x)
     this.pitch = clamp(this.pitch + y, -1.5, 1.5)
   }
@@ -106,7 +135,7 @@ export class Game {
       return { eye: [x, y, z], yaw: Math.atan2(-x, -y) - 0.097, pitch: -0.017, roll: 0, lens: 51 }
     }
     const { stunt: s } = this
-    const a = s ? TAU * ease(s.t / s.duration) : 0
+    const a = s ? angleFor(s) : 0
     return {
       eye: add(this.eye, [0, 0, this.bob]),
       yaw: this.yaw,
@@ -119,7 +148,11 @@ export class Game {
     const p = this.pose(),
       b = basis(p.yaw, p.pitch, p.roll)
     if (!this.isAir || !this.chase) return { ...p, ...b }
-    const v = basis(this.yaw, clamp(Math.asin(b.f[2]) * 0.45, -0.68, 0.68))
+    const offset =
+      this.stunt?.type === 'loop'
+        ? 1.15 * Math.sin((PI * this.stunt.t) / this.stunt.duration) ** 2
+        : 0
+    const v = basis(this.yaw + offset, clamp(Math.asin(b.f[2]) * 0.45, -0.68, 0.68))
     const c = add(scale(v.f, -2.47), v.u, 0.55)
     let eye = p.eye
     for (let i = 1; i <= 18; i++) {
@@ -128,7 +161,7 @@ export class Game {
       eye = next
     }
     if (distance(eye, p.eye) < 0.63) return { ...p, ...b }
-    return { ...p, eye, ...basis(this.yaw, Math.asin(v.f[2]) - 0.181), lens: 48 }
+    return { ...p, eye, ...basis(this.yaw + offset, Math.asin(v.f[2]) - 0.181), lens: 48 }
   }
   waypoint() {
     if (this.mode === 'walk') {
@@ -164,6 +197,29 @@ export class Game {
     const { x = 0, y = 0, z = 0, turnX = 0, turnY = 0, fast = false } = input
     this.look(turnX * dt * 1.85, turnY * dt * 1.44)
     const air = this.isAir
+    if (this.stunt?.type === 'loop') {
+      const s = this.stunt,
+        before = this.eye
+      s.t += dt
+      const p = loopPosition(s, angleFor(s))
+      if (!valid(p)) {
+        this.stunt = null
+        this.v = [0, 0, 0]
+        this.emit('blocked')
+        return
+      }
+      this.eye = p
+      this.v = scale(sub(p, before), 1 / dt)
+      this.roll *= Math.exp(-dt * 8)
+      this.pitch *= Math.exp(-dt * 5)
+      if (s.t >= s.duration) {
+        this.stunt = null
+        this.eye = s.origin.slice()
+        this.v = scale(s.forward, (s.entry * 1.27 * TAU * s.radius) / s.duration)
+      }
+      if (this.mode === 'race') this.checkGate(before, dt, true)
+      return
+    }
     const speed = air ? (fast ? 24 : 11.2) : fast ? 6.3 : 2.76
     const { f, r } = basis(this.yaw, air ? this.pitch : 0)
     const wish = add(scale(f, y), r, x)
@@ -217,25 +273,26 @@ export class Game {
         }
       }
     }
-    if (this.mode === 'race') {
-      if (mag > 0.06) this.running = true
-      if (this.running) this.clock += dt
-      const normal = ringNormal(this.target),
-        center = gates[this.target].slice(1)
-      const a = dot(sub(before, center), normal),
-        b = dot(sub(this.eye, center), normal)
-      if (
-        a !== b &&
-        a * b <= 0 &&
-        distance(add(before, sub(this.eye, before), a / (a - b)), center) < visualRadius
-      ) {
-        this.emit('gate', ++this.target)
-        if (this.target === gates.length) {
-          const record = !this.best || this.clock < this.best
-          if (record) this.best = this.clock
-          this.mode = 'finish'
-          this.emit('finish', record)
-        }
+    if (this.mode === 'race') this.checkGate(before, dt, mag > 0.06)
+  }
+  checkGate(before, dt, moving) {
+    if (moving) this.running = true
+    if (this.running) this.clock += dt
+    const normal = ringNormal(this.target),
+      center = gates[this.target].slice(1)
+    const a = dot(sub(before, center), normal),
+      b = dot(sub(this.eye, center), normal)
+    if (
+      a !== b &&
+      a * b <= 0 &&
+      distance(add(before, sub(this.eye, before), a / (a - b)), center) < visualRadius
+    ) {
+      this.emit('gate', ++this.target)
+      if (this.target === gates.length) {
+        const record = !this.best || this.clock < this.best
+        if (record) this.best = this.clock
+        this.mode = 'finish'
+        this.emit('finish', record)
       }
     }
   }

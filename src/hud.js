@@ -116,7 +116,8 @@ export function minis(game, p) {
   g.restore()
 }
 export function timer(t) {
-  return Math.floor(t / 60) + ':' + (t % 60).toFixed(2).padStart(5, '0')
+  const cs = Math.round(t * 100)
+  return Math.floor(cs / 6000) + ':' + ((cs % 6000) / 100).toFixed(2).padStart(5, '0')
 }
 function text(el, s) {
   if (el.textContent !== s) el.textContent = s
@@ -153,7 +154,10 @@ export function hud(game, cam) {
       h = innerHeight,
       dir = d < 0 ? -1 : 1
     const visible = d > 0.1 && Math.abs(x) < 0.79 && Math.abs(y) < 0.64
-    const angle = Math.atan2((x || 0.001) * dir * w, y * dir * h)
+    const angle = Math.atan2(
+      Number.isFinite(x) ? (x || 0.001) * dir * w : 1,
+      Number.isFinite(y) ? y * dir * h : 0,
+    )
     const u = visible ? 0.5 + x * 0.5 : 0.5 + Math.sin(angle) * 0.36
     const v = visible ? 0.5 - y * 0.5 : 0.5 - Math.cos(angle) * 0.298
     const t = $('target')

@@ -51,6 +51,7 @@ function event(type, value) {
   if (type === 'gate') toast('穿环 ' + value + ' / ' + gates.length, 750)
   if (type === 'stamp')
     toast(game.found.length === stamps.length ? '已集齐 5 处地标' : '已打卡 · ' + value)
+  if (type === 'blocked') toast('翻圈空间不足 · 飞到开阔处再试')
   if (type === 'hit') toast('前方受阻 · 转向或升高', 780)
   if (type === 'endReplay') toast('航线结束 · 已接管')
   if (type === 'finish' || type === 'stamp') {
@@ -212,7 +213,7 @@ try {
     last = now
     try {
       if (!game.paused || frame === 0) {
-        game.advance(Math.min(dt, 0.1), input.read())
+        game.advance(Math.min(dt, 0.32), input.read())
         const cam = game.camera()
         render(game, cam, dt)
         if (game.active) hud(game, cam)
