@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="zh-Hans">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'self'"
+    />
+    <meta
+      name="viewport"
+      content="width=device-width,height=device-height,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#252123" />
+    <meta
+      name="description"
+      content="漫游郑大 · 三维校园网页游戏。走过镜池和林荫道，驾驶无人机穿环计时，随时接管特技航线。"
+    />
+    <title>漫游郑大 · ZZU Roam</title>
+    <link rel="icon" href="./mark.svg" />
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <svg aria-hidden="true" style="position: absolute; width: 0; height: 0">
+      <defs>
+        <symbol id="walk" viewBox="0 0 24 24">
+          <circle cx="14" cy="4" r="1.65" />
+          <path d="m5 13 2-4 5-2 4 5 4 1m-8-5-2 7 5 2 2 5M10 15l-2 4-4 2" />
+        </symbol>
+        <symbol id="quad" viewBox="0 0 24 24">
+          <rect x="9" y="8" width="6" height="8" rx="1.3" />
+          <path d="M5 5l4 4m6 0 4-4M5 19l4-4m6 0 4 4" />
+          <circle cx="5" cy="5" r="3" />
+          <circle cx="19" cy="5" r="3" />
+          <circle cx="5" cy="19" r="3" />
+          <circle cx="19" cy="19" r="3" />
+        </symbol>
+        <symbol id="lap" viewBox="0 0 24 24">
+          <circle cx="12" cy="14" r="8" />
+          <path d="M10 2h4m-2 4V2m0 12 3-4m3-2 2-2" />
+        </symbol>
+        <symbol id="film" viewBox="0 0 24 24">
+          <circle cx="12" cy="12" r="9" />
+          <path d="m10 8 6 4-6 4z" fill="currentColor" stroke-width=".5" />
+        </symbol>
+        <symbol id="sun" viewBox="0 0 24 24">
+          <circle cx="12" cy="12" r="4" />
+          <path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5" />
+        </symbol>
+        <symbol id="moon" viewBox="0 0 24 24">
+          <path d="M21 14a9 9 0 1 1-11-11 8.5 8.5 0 0 0 11 11Z" />
+        </symbol>
+        <symbol id="volume" viewBox="0 0 24 24">
+          <path d="M4 9h4l5-4v14l-5-4H4zm12 0q3 3 0 6m3-9q6 6 0 12" />
+        </symbol>
+        <symbol id="mute" viewBox="0 0 24 24">
+          <path d="M4 9h4l5-4v14l-5-4H4zm13 1 5 5m0-5-5 5" />
+        </symbol>
+        <symbol id="expand" viewBox="0 0 24 24">
+          <path d="M4 9V4h5m6 0h5v5M4 15v5h5m6 0h5v-5" />
+        </symbol>
+        <symbol id="help" viewBox="0 0 24 24">
+          <circle cx="12" cy="12" r="9" />
+          <path d="M9 9a3 3 0 1 1 4.2 2.75Q12 12.3 12 14m0 3v.1" />
+        </symbol>
+        <symbol id="pause" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" stroke-width="3" /></symbol>
+        <symbol id="camera" viewBox="0 0 24 24">
+          <rect x="2" y="6" width="20" height="15" rx="3" />
+          <circle cx="12" cy="13" r="4" />
+          <path d="m8 6 2-3h4l2 3" />
+        </symbol>
+      </defs>
+    </svg>
+    <canvas id="scene" aria-label="郑大三维校园"></canvas>
+    <div id="load"><span>正在搭建校园</span></div>
+    <main id="home" hidden>
+      <div class="brand">
+        <img src="mark.svg" alt="" /><span>ZZU <i>ROAM</i></span>
+      </div>
+      <div class="intro">
+        <div class="overline"><em></em>郑州大学　/　主楼广场</div>
+        <h1>漫游郑大</h1>
+        <div class="primary">
+          <button data-start="walk" class="solid">
+            <svg><use href="#walk" /></svg>步行探索
+          </button>
+          <button data-start="fly">
+            <svg><use href="#quad" /></svg>无人机
+          </button>
+        </div>
+        <div class="secondary">
+          <button data-start="race">
+            <svg><use href="#lap" /></svg>穿环计时
+          </button>
+          <button data-start="replay">
+            <svg><use href="#film" /></svg>特技航线
+          </button>
+        </div>
+      </div>
+      <div class="caption">
+        <a href="https://github.com/LIghtJUNction/zzu-roam" target="_blank" rel="noopener">GitHub ↗</a
+        ><span>非官方校园模拟</span>
+      </div>
+    </main>
+    <div id="game" hidden>
+      <div id="status" class="glass">
+        <div>
+          <svg><use id="modeIcon" href="#walk" /></svg><b id="place"></b>
+        </div>
+        <span id="objective"></span>
+      </div>
+      <div id="aim"></div>
+      <div id="target">
+        <div id="pin">◆</div>
+        <b id="distance"></b>
+      </div>
+      <div id="compass">
+        <canvas id="map" width="276" height="276" aria-label="校园小地图"></canvas>
+      </div>
+      <div id="telemetry" class="glass"></div>
+      <div id="tips"></div>
+      <div id="replay">
+        <button id="take" class="solid">接管飞行</button>
+        <div><i id="progress"></i></div>
+      </div>
+      <div id="touch">
+        <div id="pad"><div id="stick"></div></div>
+        <div id="movebuttons">
+          <button data-key="ShiftLeft" aria-label="加速">加速</button>
+          <button data-key="Space" id="jump">跳跃</button>
+          <button data-key="KeyE" class="air" aria-label="上升">升</button>
+          <button data-key="KeyQ" class="air" aria-label="下降">降</button>
+        </div>
+        <div id="actions">
+          <button id="swap" aria-label="切换步行与飞行">
+            <svg><use href="#quad" /></svg>
+          </button>
+          <button id="roll" class="air">横滚</button><button id="loop" class="air">后翻</button>
+        </div>
+      </div>
+    </div>
+    <nav id="tools" hidden>
+      <button id="light" title="切换日照" aria-label="切换日照">
+        <svg><use href="#sun" /></svg>
+      </button>
+      <button id="volumeBtn" title="音效" aria-label="音效">
+        <svg><use href="#mute" /></svg>
+      </button>
+      <button id="screen" title="全屏" aria-label="全屏">
+        <svg><use href="#expand" /></svg>
+      </button>
+      <button id="cam" title="切换视角 V" aria-label="切换视角" hidden>
+        <svg><use href="#camera" /></svg>
+      </button>
+      <button id="guide" title="操作说明 H" aria-label="操作说明">
+        <svg><use href="#help" /></svg>
+      </button>
+      <button id="pauseBtn" title="暂停 Esc" aria-label="暂停" hidden>
+        <svg><use href="#pause" /></svg>
+      </button>
+    </nav>
+    <div id="toast" hidden role="status"></div>
+    <div id="overlay" hidden>
+      <section class="panel" role="dialog" aria-modal="true" aria-labelledby="heading">
+        <div class="overline"><em></em>ZZU ROAM</div>
+        <h2 id="heading"></h2>
+        <div id="desc"></div>
+        <div class="buttons">
+          <button id="resume" class="solid">继续</button><button id="retry">重新开始</button>
+          <button id="return">返回主页</button>
+        </div>
+        <button id="clear">重新收集地标</button>
+      </section>
+    </div>
+    <noscript>请开启 JavaScript 后进入校园。</noscript>
+    <script type="module" src="./src/main.js"></script>
+  </body>
+</html>
