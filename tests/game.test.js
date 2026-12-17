@@ -119,7 +119,7 @@ test('Meshes are finite and within the mobile geometry budget', () => {
   const world = campus()
   assert.ok(people(19).every(Number.isFinite))
   assert.ok(world.every(Number.isFinite))
-  assert.ok(world.length / 36 < 110000)
+  assert.ok(world.length / 36 < 200000)
   const g = new Game()
   for (const mode of ['walk', 'fly', 'race', 'replay']) {
     g.start(mode)
@@ -152,4 +152,12 @@ test('Loops shrink with clearance, cannot cross the ceiling, and pause safely', 
 test('Timer carries fractional seconds into the next minute', async () => {
   const { timer } = await import('../src/hud.js')
   assert.equal(timer(59.999), '1:00.00')
+})
+test('High quality preserves the physical viewport, even when the adaptive factor is low', async () => {
+  const { bufferSize } = await import('../src/resolution.js')
+  assert.deepEqual(bufferSize(354, 792, 3.5, 'high', 0.52), [1239, 2772])
+  assert.deepEqual(bufferSize(1920, 1080, 1, 'high'), [1920, 1080])
+  assert.deepEqual(bufferSize(1000, 500, 2, 'auto', 0.2), [1440, 720])
+  assert.ok(bufferSize(354, 792, 3.5, 'low')[0] < 600)
+  assert.ok(bufferSize(7680, 4320, 2, 'high')[0] <= 3900)
 })

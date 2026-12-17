@@ -2,7 +2,7 @@
 // share their dimensions with the winter fly-through model.
 import { Mesh, rgb } from './mesh.js'
 import { pond, trees, lanterns } from './map.js'
-import { TAU, add, norm, scale, sub, up } from './math.js'
+import { rng, TAU, add, norm, scale, sub, up } from './math.js'
 const shell = 0xd7c9b7,
   rose = 0xc58f7d,
   trim = 0xe3dacf,
@@ -53,6 +53,9 @@ function hall(g) {
       for (let k = 0; k < 3; k++) {
         let z = 8.79 + k * 3.59
         glass(x, -2.66, z, 6.08, 2.72, 6, 2)
+        box(x, -2.82, z, 6.21, 0.39, 0.095, 0xe7dfd3)
+        box(x, -2.83, z + 2.68, 6.21, 0.36, 0.085, 0x83736c)
+        for (let i = -2; i <= 2; i++) box(x + i, -2.82, z, 0.037, 0.105, 2.68, 0x736659)
         for (let l of [-1, 1]) {
           box(x + l * 2.43, -2.94, z + 0.24, 0.72, 0.48, 0.55, shell)
           box(x + l * 2.43, -3.21, z + 0.34, 0.49, 0.08, 0.31, metal)
@@ -149,9 +152,23 @@ function lamp(g, x, y, z) {
   g.tube(p(0), p(6.24), 0.138, 0.075, 0x803f32, 0, 9)
   for (const s of [-1, 1]) {
     g.box(x + 0.65 * s, y, z + 2.64, 0.72, 0.11, 1.64, 0xbd3536)
-    g.box(x + 0.65 * s, y - 0.061, z + 3.99, 0.5, 0.012, 0.04, 0xffd598)
-    for (let j = 0; j < 4; j++)
-      g.box(x + 0.65 * s, y - 0.063, z + 3.12 + j * 0.21, 0.14, 0.015, 0.14, 0xf9c78f)
+    const l = x + 0.65 * s - 0.36,
+      v = s < 0 ? 0 : 0.5
+    for (const sign of [-1, 1]) {
+      const d = y + 0.061 * sign
+      g.quad(
+        [l, d, z + 4.28],
+        [l + 0.72, d, z + 4.28],
+        [l + 0.72, d, z + 2.64],
+        [l, d, z + 2.64],
+        0xffffff,
+        9,
+        v,
+        0,
+        v + 0.5,
+        1,
+      )
+    }
   }
   for (let i = 0; i < 7; i++) {
     let a = (i * TAU) / 6,
@@ -188,6 +205,13 @@ function court(g) {
   for (let [x, y] of trees) {
     box(x, y, 0.025, 2.62, 2.62, 0.15, stone, 13)
     box(x, y, 0.17, 2.36, 2.36, 0.032, 0x91522c, 15)
+    for (let i = 0; i < 32; i++) {
+      const a = (i * TAU) / 32,
+        xx = x + Math.cos(a),
+        yy = y + Math.sin(a)
+      g.ball([xx, yy, 0.259], [0.14, 0.13, 0.099], 0x5a682e, 15, 4)
+      g.ball([xx, yy, 0.348], [0.067, 0.074, 0.059], i % 3 ? 0xffb327 : 0xc55b1f, 0, 4)
+    }
   }
   function wall(a, b) {
     const len = Math.ceil(Math.hypot(a[0] - b[0], a[1] - b[1]) / 2.1),
@@ -277,7 +301,21 @@ function backdrop(g) {
     )
   }
 }
+// Interleaved alpha-tested sprays give the outer canopy a porous silhouette.
+function spray(g, p, r, tint, random) {
+  const theta = random(0, TAU)
+  for (let j = 0; j < 3; j++) {
+    const a = theta + (j * TAU) / 3
+    const x = [Math.cos(a) * r, Math.sin(a) * r, 0]
+    const v = [-Math.sin(a) * r * 0.62, Math.cos(a) * r * 0.62, r * 0.92]
+    const base = add(p, v, -0.69),
+      end = add(p, v, 1.31)
+    g.quad(sub(end, x), add(end, x), add(base, x), sub(base, x), tint, 18)
+  }
+}
 function forest(g) {
+  const extra = rng(881)
+
   const rand = g.r,
     shades = [0xc87623, 0xe6a238, 0xe8ac45, 0xb55025, 0xbe5a27, 0xf6bc42, 0x6d793c]
   for (let s of [-1, 1])
@@ -300,30 +338,31 @@ function forest(g) {
     const tint = shades[Math.floor(rand(0, shades.length))],
       bare = rand() < 0.21,
       h = rand(6.95, 10)
-    g.tube([x, y, 0], [x, y, 1.46], 0.248, 0.18, 0xf3e6d1, 0, 7)
-    g.tube([x, y, 1.46], [x + 0.09, y, h * 0.75], 0.19, 0.081, 0x594035, 0, 7)
+    g.tube([x, y, 0], [x, y, 1.46], 0.248, 0.18, 0xf3e6d1, 23, 10)
+    g.tube([x, y, 1.46], [x + 0.09, y, h * 0.75], 0.19, 0.081, 0x594035, 23, 10)
     for (let k = 0; k < 6; k++) {
       const theta = k * 2.4 + rand(-0.43, 0.43),
         a = [x, y, rand(2.5, 3.9)]
       const d = [Math.cos(theta), Math.sin(theta), 0]
       let b = add([x, y, rand(4, 4.9)], d, rand(0.65, 1.3)),
         c = add([x, y, rand(0.72, 0.97) * h], d, rand(1.35, 2.44))
-      g.tube(a, b, 0.121, 0.078, 0x533728, 0, 4)
-      g.tube(b, c, 0.078, 0.02, 0x463828, 0, 4)
+      g.tube(a, b, 0.121, 0.078, 0x533728, 23, 6)
+      g.tube(b, c, 0.078, 0.02, 0x463828, 23, 5)
       for (let j of [-1, 1]) {
         const end = add(add(c, [-d[1] * j, d[0] * j, 0], rand(0.7, 1.45)), up, rand(-0.5, 1.44))
         g.tube(add(b, sub(c, b), 0.5), end, 0.043, 0.008, 0x664943, 0, 3)
-        if (!bare)
-          g.ball(
-            end,
-            [rand(0.87, 1.62), rand(0.9, 1.62), rand(0.84, 1.66)],
-            rgb(tint, rand(0.75, 1.22)),
-            15,
-            5,
-            0.23,
-          )
+        for (let l = 0; l < 4; l++) {
+          const tip = add(end, [extra(-0.63, 0.63), extra(-0.65, 0.65), extra(0.19, 1.42)])
+          g.tube(add(b, sub(end, b), 0.78), tip, 0.023, 0.003, 0x50382a, 0, 3)
+        }
+        if (!bare) {
+          const radius = rand(0.87, 1.62)
+          rand()
+          rand()
+          spray(g, end, radius, rgb(tint, rand(0.88, 1.27)), extra)
+        }
       }
-      if (!bare) g.ball(c, [1.64, 1.74, 1.46], rgb(tint, rand(0.76, 1.12)), 15, 6, 0.23)
+      if (!bare) g.ball(c, [1.44, 1.54, 1.34], rgb(tint, rand(0.76, 1.12)), 15, 6, 0.23)
     }
     for (let i = 0; i < 26; i++) {
       let p = [x + rand(-2.9, 2.9), y + rand(-3.5, 3.5), 0.037]
@@ -338,7 +377,7 @@ function forest(g) {
   }
 }
 export function campus() {
-  const g = new Mesh(550000)
+  const g = new Mesh(695000)
   hall(g)
   court(g)
   forest(g)

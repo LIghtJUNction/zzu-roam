@@ -91,7 +91,7 @@ in vec3 point,N,C;
 in vec2 uv;
 flat in int tag;
 uniform highp sampler2DShadow shade;
-uniform sampler2D mirror;
+uniform sampler2D mirror,groundTex,foliage,barkTex,bannerTex;
 uniform vec2 viewport;
 out vec4 result;
 float shadowAt(vec3 p){
@@ -132,7 +132,28 @@ void main(){
    c=pavement(co,c,tag==1?vec2(.52,.26):tag==8?vec2(1.12):vec2(1.7,.74));
    c*=.981+.04*hash(floor(co*48.));
  }
- if(tag==7)c*=.835+.19*noise(p.xy*.84)+.085*noise(p.xy*13.);
+ if(tag==7){
+   vec3 a=texture(groundTex,p.xy*.24).rgb;
+   vec3 b=texture(groundTex,mat2(.61,.79,-.79,.61)*p.xy*.367).rgb;
+   c=mix(a,b,smoothstep(.18,.79,noise(p.xy*.24)))*vec3(1.13,1.11,1.04);
+   c*=.88+.18*noise(p.xy*.48)+.086*noise(p.xy*12.);
+ }
+ if(tag==9)c=texture(bannerTex,uv).rgb;
+ if(tag==23)c*=.46+1.34*texture(barkTex,co*vec2(1.36,.47)).r;
+ if(tag==18){
+   vec4 leaf=texture(foliage,uv);
+   if(leaf.a<.48)discard;
+   c*=.52+.85*leaf.r;
+ }
+ if(tag==13){
+   float g=noise(co*vec2(2.,49.));
+   c*=.944+.075*g+.047*noise(co*12.3);
+ }
+ if(tag==1||tag==8)c*=.942+.07*noise(co*11.)+.054*noise(co*87.);
+ if(tag==4){
+  float blind=hash(floor(co*vec2(1.,.67)));
+  if(blind>.62)c*=.96+.08*step(.5,fract(co.y*14.));
+ }
  if(tag==22){
    float win=step(.29,fract(p.z*.282))*step(.24,fract((p.x+p.y)*.272));
    c=mix(c,vec3(.275,.39,.46),.73*win);
@@ -159,7 +180,11 @@ void main(){
  }
  if(tag==12)c*=.84+.16*smoothstep(.07,.19,fract(p.x*2.5));
  if(tag==14)c*=.92+.13*hash(floor(p.xy*37.));
- if(tag==15)c*=.78+.28*noise(co*4.)+.17*noise(co*18.);
+ if(tag==15){
+   float leaf=noise(co*8.1)+noise(co*24.)*.56;
+   if(leaf<.39)discard;
+   c*=.49+leaf*.55+.16*noise(co*40.);
+ }
  float lit=shadowAt(p+n*.048);
  float diffuse=.5+.5*dot(n,sun);
  vec3 ambient=mix(vec3(.66,.70,.74),vec3(.415,.401,.565),dusk);
@@ -172,8 +197,8 @@ void main(){
  c*=oc*(ambient*(.85+.13*n.z)+light*lit*diffuse);
  if(tag==3)c+=.28*pow(max(0.,dot(reflect(-v,n),sun)),6.);
  if(tag==6)c+=vec3(.42,.294,.105)*(.38+dusk);
- if(tag==11||tag==10)c*=1.17;
- c=mix(c,mix(vec3(.952,.891,.826),vec3(.683,.468,.473),dusk),1.-exp(-.00155*dist-.000005*dist*dist));
- result=vec4(c,1);
+ if(tag==11||tag==10||tag==9)c*=1.17;
+ c=mix(c,mix(vec3(.952,.891,.826),vec3(.683,.468,.473),dusk),1.-exp(-.00072*dist-.000004*dist*dist));
+ result=vec4((c-.42)*1.055+.424,1);
 }
 `

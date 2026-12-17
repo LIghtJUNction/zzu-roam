@@ -17,7 +17,7 @@
     />
     <title>漫游郑大 · ZZU Roam</title>
     <link rel="icon" href="./mark.svg" />
-    <link rel="stylesheet" href="./style.css" />
+    <link rel="stylesheet" href="./style.css?v=1.1" />
   </head>
   <body>
     <svg aria-hidden="true" style="position: absolute; width: 0; height: 0">
@@ -71,7 +71,9 @@
       </defs>
     </svg>
     <canvas id="scene" aria-label="郑大三维校园"></canvas>
-    <div id="load"><span>正在搭建校园</span></div>
+    <div id="load">
+      <span>正在搭建校园<br /><small>出于性能考虑，游戏画面为简化版本。</small></span>
+    </div>
     <main id="home" hidden>
       <div class="brand">
         <img src="mark.svg" alt="" /><span>ZZU <i>ROAM</i></span>
@@ -79,6 +81,9 @@
       <div class="intro">
         <div class="overline"><em></em>郑州大学　/　主楼广场</div>
         <h1>漫游郑大</h1>
+        <p class="notice">
+          出于性能考虑，游戏画面为简化版本。<br />部分建筑、植被和远景细节有所省略。
+        </p>
         <div class="primary">
           <button data-start="walk" class="solid">
             <svg><use href="#walk" /></svg>步行探索
@@ -97,6 +102,7 @@
         </div>
       </div>
       <div class="caption">
+        <button id="quality" aria-label="切换画质" title="点击切换画质"></button>
         <a href="https://github.com/LIghtJUNction/zzu-roam" target="_blank" rel="noopener">GitHub ↗</a
         ><span>非官方校园模拟</span>
       </div>
@@ -164,6 +170,18 @@
         <div class="overline"><em></em>ZZU ROAM</div>
         <h2 id="heading"></h2>
         <div id="desc"></div>
+        <div class="settings">
+          <label for="qualitySelect">渲染画质</label>
+          <select id="qualitySelect">
+            <option value="high">高清</option>
+            <option value="auto">自动</option>
+            <option value="low">流畅</option>
+          </select>
+          <output id="pixels"></output>
+        </div>
+        <p class="notice">
+          出于性能考虑，游戏画面为简化版本。<br />切换画质会改变清晰度，校园模型保持不变。
+        </p>
         <div class="buttons">
           <button id="resume" class="solid">继续</button><button id="retry">重新开始</button>
           <button id="return">返回主页</button>
@@ -172,6 +190,6 @@
       </section>
     </div>
     <noscript>请开启 JavaScript 后进入校园。</noscript>
-    <script type="module" src="./src/main.js"></script>
+    <script type="module" src="./src/main.js?v=1.1"></script>
   </body>
 </html>

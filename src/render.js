@@ -1,7 +1,9 @@
-import { campus, water } from './campus.js'
+import { campus, water } from './campus.js?v=1.1'
 import { actors, people } from './actors.js'
-import * as source from './shaders.js'
+import * as source from './shaders.js?v=1.1'
+import { materials } from './materials.js'
 import { Mesh } from './mesh.js'
+import { bufferSize } from './resolution.js'
 import { rad } from './math.js'
 
 export function renderer(canvas) {
@@ -113,26 +115,33 @@ export function renderer(canvas) {
   level.draw()
   gl.bindFramebuffer(gl.FRAMEBUFFER, null)
   gl.useProgram(main.p)
+  materials(gl, main)
   gl.uniform1i(main.u.shade, 0)
   gl.uniform1i(main.u.mirror, 1)
   gl.activeTexture(gl.TEXTURE1)
+  const limit = Math.min(
+    gl.getParameter(gl.MAX_RENDERBUFFER_SIZE),
+    gl.getParameter(gl.MAX_TEXTURE_SIZE),
+    ...gl.getParameter(gl.MAX_VIEWPORT_DIMS),
+  )
   let pond,
     scale = 1,
     ticks = 0,
     average = 20,
-    mirrorReady = false
-  function resize() {
+    mirrorReady = false,
+    lastMode
+  function resize(mode) {
     const w = canvas.clientWidth,
       h = canvas.clientHeight
-    const k = Math.min(devicePixelRatio, 1.8, Math.sqrt(2160000 / (w * h))) * scale
-    const W = Math.max(1, Math.round(w * k)),
-      H = Math.max(1, Math.round(h * k))
-    if (!pond || canvas.width !== W || canvas.height !== H) {
+    const [W, H] = bufferSize(w, h, devicePixelRatio, mode, scale, limit)
+    if (!pond || canvas.width !== W || canvas.height !== H || mode !== lastMode) {
       canvas.width = W
       canvas.height = H
       pond?.dispose()
-      pond = target(Math.ceil(W * 0.54), Math.ceil(H * 0.54))
+      const ratio = mode === 'high' ? 0.8 : mode === 'auto' ? 0.6 : 0.46
+      pond = target(Math.ceil(W * ratio), Math.ceil(H * ratio))
       mirrorReady = false
+      lastMode = mode
     }
     return [W, H]
   }
@@ -168,14 +177,14 @@ export function renderer(canvas) {
     }
   }
   return (game, cam, dt) => {
-    if (dt > 0 && dt < 1) {
+    if (game.quality === 'auto' && dt > 0 && dt < 1) {
       average = average * 0.94 + Math.min(dt, 0.14) * 60
       if (++ticks % 48 === 0) {
-        if (average > 30) scale = Math.max(0.52, scale - 0.16)
+        if (average > 30) scale = Math.max(0.72, scale - 0.1)
         else if (average < 17.8) scale = Math.min(1, scale + 0.08)
       }
     }
-    const [w, h] = resize()
+    const [w, h] = resize(game.quality)
     const aspect = w / h
     cam.ky = Math.tan((cam.lens * rad) / 2) * Math.max(1, Math.sqrt(0.99 / aspect))
     cam.kx = cam.ky * aspect

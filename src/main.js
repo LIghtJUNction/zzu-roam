@@ -1,7 +1,8 @@
-import { renderer } from './render.js'
+import { renderer } from './render.js?v=1.1'
+import { profiles } from './resolution.js'
 import { Game } from './game.js'
 import { hud, timer } from './hud.js'
-import { controls } from './input.js'
+import { controls } from './input.js?v=1.1'
 import { sound } from './sound.js'
 import { stamps, gates } from './map.js'
 
@@ -16,6 +17,39 @@ try {
   if (!Array.isArray(save.found)) save.found = []
 } catch {}
 const game = new Game(event, save)
+const qualityKey = 'zzu-roam.quality'
+game.quality = 'high'
+try {
+  const selected = localStorage.getItem(qualityKey)
+  if (Object.hasOwn(profiles, selected)) game.quality = selected
+} catch {}
+let redraw = true
+function showQuality() {
+  const c = $('scene')
+  const size = c.width + ' × ' + c.height
+  const label = profiles[game.quality] + '　' + size + '　↻'
+  if ($('quality').textContent !== label) {
+    $('quality').textContent = label
+    $('quality').setAttribute('aria-label', '切换画质，当前' + profiles[game.quality] + '，' + size)
+    $('qualitySelect').value = game.quality
+    $('pixels').textContent = size
+  }
+}
+function setQuality(key) {
+  game.quality = key
+  redraw = true
+  try {
+    localStorage.setItem(qualityKey, key)
+  } catch {}
+}
+$('quality').onclick = () => {
+  const keys = Object.keys(profiles)
+  setQuality(keys[(keys.indexOf(game.quality) + 1) % keys.length])
+}
+$('qualitySelect').onchange = (e) => setQuality(e.target.value)
+window.addEventListener('resize', () => {
+  redraw = true
+})
 const input = controls(game, {
   KeyF: () => change(),
   KeyV: () => camera(),
@@ -212,10 +246,12 @@ try {
     const dt = last ? Math.max(0, (now - last) / 1000) : 0
     last = now
     try {
-      if (!game.paused || frame === 0) {
+      if (!game.paused || frame === 0 || redraw) {
         game.advance(Math.min(dt, 0.32), input.read())
         const cam = game.camera()
         render(game, cam, dt)
+        redraw = false
+        showQuality()
         if (game.active) hud(game, cam)
         if (frame++ === 0) $('load').hidden = true
       }

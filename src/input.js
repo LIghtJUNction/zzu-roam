@@ -28,7 +28,7 @@ export function controls(game, commands) {
     else commands[code]?.()
   }
   function onKey(e) {
-    if (e.ctrlKey || e.metaKey || e.altKey) return
+    if (e.ctrlKey || e.metaKey || e.altKey || e.target.tagName === 'SELECT') return
     const code = e.code
     if (e.target.tagName === 'BUTTON' && e.key === 'Enter') return
     if (['Space', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(code))
